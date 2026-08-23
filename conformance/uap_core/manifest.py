@@ -605,6 +605,19 @@ def _opt_count(value: Any) -> int | None:
     return value
 
 
+def is_action_name(value: str) -> bool:
+    """True when ``value`` is shaped like an action name, and so cannot be free text.
+
+    The grammar does the discriminating, not a guess: ``<noun>.<verb>`` requires at least one
+    dot and admits only lowercase, digits and ``_``, so no spoken phrase can collide with it and
+    no action name can be mistaken for one. That is what lets a single free-text argument mean
+    "describe this action" or "find the window holding this" without a flag to choose between
+    them — and it keeps a typo (``file.opne``) on the action side, where the answer is "there is
+    no such action" rather than a search for a window containing it.
+    """
+    return bool(_ACTION_RE.match(value))
+
+
 def _opt_action(value: Any) -> str | None:
     """Parse an `undo_of` claim, dropping anything that is not a well-formed action name."""
     if value is None:

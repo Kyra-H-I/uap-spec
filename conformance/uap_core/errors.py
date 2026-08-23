@@ -275,8 +275,10 @@ class UnavailableScope(StrEnum):
 
 #: How many surviving siblings ride along with a binding-scoped unavailability. This feeds an
 #: OFFER ("you've another one open"), not a listing, so it is bounded near one rather than near
-#: the number of windows a person can have open.
-MAX_ALTERNATIVE_BINDINGS = 3
+#: the number of windows a person can have open. Four rather than three because a tie can name
+#: a whole desktop fan-out (`MAX_DESKTOP_PROVIDERS`), and a candidate silently trimmed off that
+#: list is one the user can name and the model then cannot pin.
+MAX_ALTERNATIVE_BINDINGS = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -372,9 +374,17 @@ class UapError:
     neither value — see :class:`UnavailableScope`."""
 
     alternatives: tuple[AlternativeBinding, ...] = ()
-    """Live siblings of a dead binding, best offer first. Present only with
-    :attr:`UnavailableScope.BINDING`, and an OFFER: nothing here may be routed to without the
-    user agreeing and the action being planned again."""
+    """The other windows in play, and what they mean depends on the code — but never on whether
+    the host may pick one, which is always no.
+
+    On a binding-scoped :attr:`UnavailableScope.BINDING`, live siblings of a DEAD binding, best
+    offer first: an offer, and nothing here may be routed to without the user agreeing and the
+    action being planned again.
+
+    On :attr:`UapErrorCode.AMBIGUOUS`, the candidates that TIED, first one first. Without them
+    the refusal is unanswerable: ``speakable`` says "I can do that in more than one place" and
+    the model has no handle to pass back as ``use_app.provider``, so the only way through was to
+    guess a window or to ask a question it could not act on the answer to."""
 
     def __post_init__(self) -> None:
         # Truncate rather than reject: an over-long message is a provider bug, but
@@ -389,9 +399,16 @@ class UapError:
         # without the scope would offer another window while the sentence still says the
         # application is gone; the scope without alternatives claims a sibling survived and then
         # names none, leaving "shall I use the other one" pointing at nothing.
+        #
+        # AMBIGUOUS is the second code allowed to carry them, and it is the only relaxation:
+        # a tie IS a list of windows by definition, so the pairing that makes an `unavailable`
+        # coherent does not apply. It stays one-directional there — a tie may name its
+        # candidates or not, but naming them is what makes the refusal answerable.
         binding_scoped = self.unavailable_scope is UnavailableScope.BINDING
-        if bool(self.alternatives) is not binding_scoped:
+        if binding_scoped and not self.alternatives:
             raise ValueError("binding-scoped unavailability and its alternatives are one fact")
+        if self.alternatives and not binding_scoped and self.code is not UapErrorCode.AMBIGUOUS:
+            raise ValueError(f"alternatives are meaningless on {self.code.value}")
         if len(self.alternatives) > MAX_ALTERNATIVE_BINDINGS:
             # Trimmed, not rejected: a user with five windows open is not a bug, and the caller
             # has already put the offer it wants made first (see UapRuntime._unavailable).
