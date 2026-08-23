@@ -184,6 +184,45 @@ the thing a UAP adapter wraps. They give apps semantic handles; UAP is the
 control contract above them — the part that knows which object you meant,
 what changed while you were talking, and whether it can be undone.
 
+## "Isn't this just A2A?"
+
+Also no — and this one is further away, not closer.
+
+A2A is how one agent hands work to **another agent**. It publishes a card
+saying who it is and what it can do, you send it a task, you get results back.
+Its whole design turns on the peer being **opaque** — its own words: agents
+work together "without needing access to each other's internal state, memory,
+or tools." That's right for delegation. It's the exact opposite of what I need
+from an application.
+
+Because I don't want your editor to be opaque. I want to know what's open in
+it, whether the thing I addressed a moment ago is still that thing, what my
+last action actually changed, and whether I can take it back. An opaque peer
+deliberately won't tell me any of that — and shouldn't have to. A2A models a
+*colleague*. UAP models a *live document you and I are both touching*.
+
+The tell is what sits on the other end of the wire. A peer agent has its own
+goals and its own authority, and I ask it for an outcome. An application has
+your unsaved work in it, and I operate it — carefully, while you're also
+typing.
+
+So, three layers, no overlap:
+
+- **MCP** — give an agent **tools**.
+- **A2A** — let an agent hand work to **another agent**.
+- **UAP** — give an agent an **application**.
+
+I expect to speak all three eventually, for three different reasons. If
+someone's agent ever wants to delegate work *to* me, A2A is the shape that
+fits, and nothing here conflicts with it — an agent answering an A2A task can
+perfectly well do the actual work by driving an application over UAP.
+
+(One caution if you're comparing protocols: **two different things are called
+"ACP"** — the Agent Client Protocol, which connects an editor to a coding
+agent, and the Agent Communication Protocol, for inter-agent messaging.
+They're unrelated to each other and both unrelated to this. Any comparison
+that says "ACP" without saying which one isn't telling you much.)
+
 ## What's in the box
 
 | | |

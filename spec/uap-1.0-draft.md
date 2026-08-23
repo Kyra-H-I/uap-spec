@@ -879,6 +879,49 @@ different question — a wire-binding choice this draft deliberately leaves
 open. The protocol stands independent of any model vendor, host product, or
 carrier.
 
+## Relationship to A2A
+
+A2A (Agent2Agent, `1.0.0`, hosted by the Linux Foundation) standardizes a third
+layer: **delegation between autonomous agents**. One agent publishes an Agent
+Card — identity, skills, endpoint, authentication — and a peer sends it a task
+and collects the resulting artefacts over JSON-RPC 2.0, gRPC, or HTTP+JSON.
+
+A2A's defining choice is **opacity**, stated in its own specification: agents
+collaborate "without needing access to each other's internal state, memory, or
+tools." That is the correct design for its problem, and it is precisely the
+inverse of this one. UAP exists to make a running application's state legible
+and drivable — which object is addressed and for how long that reference holds,
+what a revision means under concurrent human mutation, what an action declares
+it will affect, what can be verified after the fact, and what can be taken back.
+An opaque peer specifies none of that, by intent. A2A is therefore further from
+UAP than MCP is, not closer: MCP at least models a callable surface.
+
+The distinction is not transport but **what is on the other end**. A peer agent
+holds its own goals, plans, and authority, and is trusted as a delegate; an
+application holds documents and objects the user is editing at the same moment,
+and is *driven* rather than asked. Sending a task to a peer and expecting an
+outcome is a different contract from addressing an object in a live editor and
+having to answer whether it is still the same object.
+
+The three layers compose without overlapping:
+
+| | Standardizes | Other end |
+|---|---|---|
+| MCP | tools, resources, prompts | a callable surface |
+| A2A | task delegation, discovery | an opaque peer agent |
+| UAP | semantic application control | a live application's state |
+
+A single host may reasonably speak all three: A2A to hand work to a peer, MCP to
+call a tool, UAP to operate the application in front of the user. Nothing in this
+specification competes with either, and an agent exposed over A2A may implement
+its own side of a task by driving an application over UAP.
+
+**Naming collision worth stating.** Two distinct protocols ship as "ACP": the
+Agent Client Protocol (editor↔coding-agent, JSON-RPC over stdio) and the Agent
+Communication Protocol (structured inter-agent messaging). Neither is UAP, and
+neither is the other; a comparison that cites "ACP" without saying which one is
+not a comparison.
+
 ## Governance, licensing, versioning
 
 Published with an irrevocable open license from this first draft:
