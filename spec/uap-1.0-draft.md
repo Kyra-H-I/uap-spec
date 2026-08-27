@@ -371,6 +371,19 @@ predicate plus an invalidating revision where it does not. An application that
 offers neither gets view-scoped references that expire on the next state change,
 with assurance downgraded accordingly.
 
+**Which basis is current, for `document`.** A `document` reference is valid while its basis
+matches **any document the provider currently has open** — not only the focused one. This is
+stated because the narrower reading is the one an implementer reaches for, and it is wrong in a
+way that is invisible until someone tries it: a host that compares every document reference
+against "the document in front" rejects every action on a file the user has open but is not
+looking at, while the provider is still advertising those actions. The provider therefore
+publishes the set of open document bases alongside the single focused one, and a host validates
+membership in that set.
+
+This costs nothing in staleness, which is why it is safe to state as the rule rather than as an
+extension. A document basis carries identity *and* revision, so an edit moves the file out of the
+set and a close removes it entirely; the three invariants below hold unchanged.
+
 Three invariants are frozen in v1:
 
 1. A stale reference is **never silently retargeted** to a different object.

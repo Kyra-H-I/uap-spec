@@ -411,6 +411,12 @@ def _vector_observation_references_valid(ctx: _Ctx) -> VectorResult:
     A provider that hands out references its own published epochs reject is not
     merely inconsistent — it is guaranteeing that every action built on that
     snapshot fails closed, which the user experiences as the agent being broken.
+
+    This is also what grades the `document` rule in §2: a reference is valid against ANY open
+    document, so a provider publishing one per open file must publish each of their bases in
+    `epochs.documents`. Publishing the references without the bases fails here rather than
+    silently at the first action — which is how it was found in the first place, with an editor
+    advertising read/replace/save on a background file and the host refusing all of them.
     """
     epochs = ctx.observation.epochs
     for obj in ctx.observation.objects:

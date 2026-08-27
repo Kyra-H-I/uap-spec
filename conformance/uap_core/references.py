@@ -144,6 +144,21 @@ class EpochSet:
     document: str | None = None
     session: str | None = None
 
+    documents: tuple[str, ...] = ()
+    """Every OPEN document's current basis, not only the focused one.
+
+    `document` names the document in front, and for a long time it was the only one — which
+    quietly meant "a document reference is valid only while its file is the one you are looking
+    at". That is a statement about FOCUS wearing the name of identity, and it made every action
+    on a file the user had open but was not looking at unreachable: the editor advertised
+    read/outline/replace/save on background documents and the host refused all of them.
+
+    A document basis already encodes identity AND version (`d{version}-{hash(uri)}`), so
+    membership here is a complete staleness test on its own: edit the file and its version moves,
+    close it and it leaves the set. Additive on the wire — a provider that publishes nothing here
+    behaves exactly as before, which is what keeps older ones working.
+    """
+
     def current(self, lifetime: ReferenceLifetime) -> str | None:
         return {
             ReferenceLifetime.VIEW: self.view,
@@ -163,7 +178,7 @@ class EpochSet:
                 ("session", self.session),
             )
             if v is not None
-        }
+        } | ({"documents": list(self.documents)} if self.documents else {})
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> EpochSet:
@@ -171,8 +186,14 @@ class EpochSet:
             v = d.get(key)
             return None if v is None else str(v)
 
+        raw = d.get("documents")
+        documents = tuple(str(x) for x in raw) if isinstance(raw, list) else ()
         return cls(
-            view=opt("view"), focus=opt("focus"), document=opt("document"), session=opt("session")
+            view=opt("view"),
+            focus=opt("focus"),
+            document=opt("document"),
+            session=opt("session"),
+            documents=documents,
         )
 
 
@@ -183,6 +204,11 @@ def check_reference(ref: Reference, epochs: EpochSet) -> UapError | None:
     is decided, so no call site can be clever and "just use the current one".
     """
     if ref.lifetime is ReferenceLifetime.PERSISTENT:
+        return None
+    if ref.lifetime is ReferenceLifetime.DOCUMENT and ref.basis in epochs.documents:
+        # Any OPEN document, not just the focused one. The basis carries identity and version,
+        # so being in this set is the whole staleness question answered: a document edited since
+        # the reference was minted has a different basis, and a closed one has none at all.
         return None
     current = epochs.current(ref.lifetime)
     if current is None:
