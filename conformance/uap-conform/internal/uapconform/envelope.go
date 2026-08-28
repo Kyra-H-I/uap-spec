@@ -292,8 +292,14 @@ func parseObservation(d map[string]any) observation {
 			continue
 		}
 		if key == "documents" {
+			// Bounded exactly as the host bounds it. A grader more permissive than the thing it
+			// grades passes a provider the real host then refuses, which is the same defect as
+			// failing a compliant one wearing the opposite sign.
 			for _, item := range asList(value) {
-				if s, ok := item.(string); ok {
+				if len(obs.Documents) >= MaxDocumentEpochs {
+					break
+				}
+				if s, ok := item.(string); ok && len(s) <= MaxReferenceBasisChars {
 					obs.Documents = append(obs.Documents, s)
 				}
 			}

@@ -206,6 +206,10 @@ const (
 	MaxCapabilities         = 64
 	MaxActionsPerCapability = 32
 	MaxObservedObjects      = 20
+	// The published document-basis set, matching the host's own cap. A grader that accepted an
+	// unbounded list would pass a provider the host then refuses. (Per-entry length is already
+	// bounded by MaxReferenceBasisChars above.)
+	MaxDocumentEpochs = 64
 )
 
 // Workflow (plan/query) bounds, matching the host's workflow_schema.py. Schema-only
