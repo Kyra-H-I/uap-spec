@@ -399,6 +399,29 @@ class ActionResult:
     would bill the user for it on the spot. Oversized payloads are truncated with a
     ``_truncated`` marker so the model knows to narrow rather than assume it saw everything."""
 
+    host_detail: str = ""
+    """What the HOST knows about this failure, in the host's own words — never the provider's.
+
+    ``detail`` cannot carry this. It is parsed straight off the wire in :meth:`from_dict`, so it
+    is untrusted input on a surface that gets read aloud, and the host sanitises it — replacing
+    it with the host's own sentence for the error code — for exactly that reason. That sanitising
+    step was indiscriminate: it also erased the details the host itself had written one frame
+    earlier, and those encode the one distinction that decides what to do next —
+
+        "the action was not sent because audit storage is unavailable"   (it did NOT happen)
+        "the action ran, but its outcome could not be recorded"          (it DID happen)
+
+    both of which reached the model as "that didn't work and I'm not sure why". That reads as
+    *nothing happened*, so the model retries — and half of these outcomes mean the action already
+    ran on the user's machine, which is how an error message comes to send a message twice.
+
+    Deliberately absent from ``to_dict``/``from_dict``: a field a provider could set would be
+    provider prose wearing the host's authority, which is the whole thing this separation buys.
+
+    Declared LAST, and new fields should be too: a field inserted mid-record silently renames
+    every positional argument after it.
+    """
+
     @property
     def changed_nothing(self) -> bool:
         """True only when the provider guarantees the world is untouched."""
