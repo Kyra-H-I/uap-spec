@@ -39,6 +39,13 @@ MAX_REFERENCE_KIND_CHARS = 131
 MAX_REFERENCE_ID_CHARS = 256
 MAX_REFERENCE_BASIS_CHARS = 128
 
+#: How many document bases one observation may carry. Mirrors the shipping provider's own
+#: `MAX_DOCUMENT_EPOCHS`, but enforced HOST-side because a cap a provider applies to itself is a
+#: courtesy, not a bound — and this is the one wire field that reached the host unbounded while
+#: every sibling (`basis`, objects, arguments, `detail`) was capped. An oversized list is dead
+#: weight by construction: an entry longer than a basis can never match one.
+MAX_DOCUMENT_EPOCHS = 64
+
 
 class ReferenceLifetime(StrEnum):
     """How long a reference stays valid, and therefore what invalidates it."""
@@ -187,7 +194,15 @@ class EpochSet:
             return None if v is None else str(v)
 
         raw = d.get("documents")
-        documents = tuple(str(x) for x in raw) if isinstance(raw, list) else ()
+        documents = (
+            tuple(
+                text
+                for text in (str(x) for x in raw[:MAX_DOCUMENT_EPOCHS])
+                if len(text) <= MAX_REFERENCE_BASIS_CHARS
+            )
+            if isinstance(raw, list)
+            else ()
+        )
         return cls(
             view=opt("view"),
             focus=opt("focus"),

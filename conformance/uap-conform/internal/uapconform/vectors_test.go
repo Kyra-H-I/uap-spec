@@ -143,6 +143,10 @@ func (f *fakeProvider) capability() map[string]any {
 	}}
 }
 
+// backgroundBasis is a document the user is NOT looking at: addressable through
+// `epochs.documents`, absent from `epochs.document`.
+const backgroundBasis = "rev-bg"
+
 func (f *fakeProvider) observe() map[string]any {
 	basis := "rev-1"
 	if f.incoherentRefs {
@@ -162,15 +166,28 @@ func (f *fakeProvider) observe() map[string]any {
 			"lifetime": LifetimeDocument,
 		}
 		if basis != "" {
-			ref["basis"] = basis
+			// The FIRST object is a BACKGROUND document — one the user is not looking at, whose
+			// basis is in `epochs.documents` but is NOT `epochs.document`. Without it this
+			// fixture only ever exercised the focused case, so the grader's missing
+			// `documents` branch rejected a compliant provider and every test here stayed
+			// green. A fixture that cannot express the hard case cannot grade it.
+			if i == 0 && !f.incoherentRefs {
+				ref["basis"] = backgroundBasis
+			} else {
+				ref["basis"] = basis
+			}
 		}
 		objects = append(objects, map[string]any{
 			"ref": ref, "type": "fake.document", "actions": toAny(f.actions()),
 		})
 	}
+	epochs := map[string]any{"document": "rev-1"}
+	if !f.incoherentRefs {
+		epochs["documents"] = []any{"rev-1", backgroundBasis}
+	}
 	return map[string]any{
 		"provider": "com.example.fake",
-		"epochs":   map[string]any{"document": "rev-1"},
+		"epochs":   epochs,
 		"objects":  objects,
 		"omitted":  float64(0),
 	}

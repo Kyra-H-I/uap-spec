@@ -79,9 +79,19 @@ func (r reference) wellFormed() string {
 // checkAgainst mirrors the host's check_reference: persistent is always current;
 // everything else must match the epoch it was minted against, and a scope that does
 // not currently exist invalidates every reference scoped to it.
-func (r reference) checkAgainst(epochs map[string]string) string {
+func (r reference) checkAgainst(epochs map[string]string, documents []string) string {
 	if r.Lifetime == LifetimePersistent {
 		return ""
+	}
+	// A document reference names a FILE, not the file in front: any open document's basis
+	// satisfies it, which is the rule the specification states and the one this grader used to
+	// contradict.
+	if r.Lifetime == LifetimeDocument {
+		for _, basis := range documents {
+			if basis == r.Basis {
+				return ""
+			}
+		}
 	}
 	current, ok := epochs[r.Lifetime]
 	if !ok {
@@ -108,8 +118,14 @@ type observedObject struct {
 }
 
 type observation struct {
-	Epochs  map[string]string
-	Objects []observedObject
+	Epochs map[string]string
+	// Documents is the OPEN-document basis set. It is a list, not a string, so the epochs loop
+	// below discards it — which made this grader reject a provider the spec and the reference
+	// host both accept: a `document` reference is valid against ANY open document's basis, not
+	// only the focused one. A published grader that fails a compliant provider is worse than no
+	// grader, because its verdict is the thing third parties act on.
+	Documents []string
+	Objects   []observedObject
 	// RawObjectCount is the length of the objects list as sent, before any parsing —
 	// what observe.bounded grades. A host would truncate; a grader must not.
 	RawObjectCount int
@@ -273,6 +289,14 @@ func parseObservation(d map[string]any) observation {
 	for key, value := range asMap(d["epochs"]) {
 		if s, ok := value.(string); ok {
 			obs.Epochs[key] = s
+			continue
+		}
+		if key == "documents" {
+			for _, item := range asList(value) {
+				if s, ok := item.(string); ok {
+					obs.Documents = append(obs.Documents, s)
+				}
+			}
 		}
 	}
 	if omitted, ok := d["omitted"].(float64); ok {

@@ -330,6 +330,14 @@ AUTOMATIC_RETRY_ELIGIBLE_CODES: frozenset[UapErrorCode] = frozenset(
     }
 )
 
+#: The prefix a host writes on an argument-list ``suggestion``, and strips again before reading
+#: the names aloud. ONE definition because it is a wire format between two modules with no type
+#: to hold it: the runtime writes ``f"{ARGUMENT_LIST_PREFIX} a, b"`` and `speech` removes it. A
+#: second copy that drifted would leave the prefix glued to the first name, which then fails the
+#: sayable-name shape and is SILENTLY dropped — the user hears "it takes text" for an action
+#: that takes `path, text`, and no test goes red.
+ARGUMENT_LIST_PREFIX = "it takes:"
+
 #: A malformed call may be repaired once from its structured constraint. This is
 #: deliberately separate from the retry sets above: repair changes the call,
 #: whereas re-observation refreshes the world around an otherwise valid call.

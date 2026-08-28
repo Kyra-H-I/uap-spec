@@ -267,7 +267,7 @@ func vectorObservationReferencesValid(c *ctx) VectorResult {
 			return fail("observe.references",
 				fmt.Sprintf("%s/%s: %s", obj.Ref.Kind, obj.Ref.ID, obj.RefErr))
 		}
-		if code := obj.Ref.checkAgainst(epochs); code != "" {
+		if code := obj.Ref.checkAgainst(epochs, c.observation.Documents); code != "" {
 			return fail("observe.references",
 				fmt.Sprintf("%s/%s: %s", obj.Ref.Kind, obj.Ref.ID, code))
 		}
