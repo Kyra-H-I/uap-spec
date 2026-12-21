@@ -37,6 +37,21 @@ type Report struct {
 	// package's own comments call the most important one in the suite.
 	EarnsControlReady bool           `json:"earns_control_ready"`
 	Results           []VectorResult `json:"results"`
+	// Replay holds the opt-in replay fixture vectors, absent unless they were run. Kept out of
+	// Results on purpose: assurance A is earned by the core run, and a guarantee this runner
+	// could not exercise must not read as either a core pass or a core failure.
+	Replay []VectorResult `json:"replay,omitempty"`
+}
+
+// ReplayFailures returns the replay vectors that failed.
+func (r *Report) ReplayFailures() []VectorResult {
+	var out []VectorResult
+	for _, res := range r.Replay {
+		if !res.Passed && !res.Skipped {
+			out = append(out, res)
+		}
+	}
+	return out
 }
 
 // Failures returns what failed. A skipped vector does not fail a run — but it is not a pass

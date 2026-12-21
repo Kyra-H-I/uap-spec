@@ -378,7 +378,9 @@ func vectorReplayIsNotASecondExecution(c *ctx) (VectorResult, error) {
 		return fail("invoke.replay",
 			fmt.Sprintf("same command_id gave %s then %s", first.Status, second.Status)), nil
 	}
-	return pass("invoke.replay"), nil
+	// Graded on a refusal only: the core run may not write, so a provider with no replay
+	// table at all passes this. The detail keeps the pass from being quoted as more.
+	return passWithDetail("invoke.replay", ReplayRefusalOnly), nil
 }
 
 func vectorCancelIsAnsweredHonestly(c *ctx) (VectorResult, error) {

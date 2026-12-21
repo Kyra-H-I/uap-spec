@@ -32,7 +32,33 @@ from uap_core.model import (
     Expectation,
     ObservationQuery,
 )
-from provider import FakeProvider
+from provider import FakeProvider, FakeReplayFixture
+
+
+async def _fixture_reply(fixture: FakeReplayFixture, message: dict[str, Any]) -> dict[str, Any]:
+    """The replay fixture's control requests, for `uap-conform -replay-fixture`.
+
+    Not part of the protocol. They exist because proving a repeated command runs once means
+    performing a mutation and counting its effects from outside the provider, which is only
+    acceptable in a world built to be thrown away. A harness over a real application must
+    leave these out; the runner then refuses to grade replay instead of guessing.
+    """
+    kind = message.get("type")
+    command_id = str(message.get("command_id", ""))
+    if kind == "fixture.effect_count_request":
+        return {"count": fixture.effect_count()}
+    if kind == "fixture.mutation_request":
+        return {"call": fixture.mutation(command_id).to_dict()}
+    if kind == "fixture.blocked_call_request":
+        blocked = fixture.blocked_call(command_id)
+        return {"call": blocked.to_dict() if blocked is not None else None}
+    if kind == "fixture.move_world_request":
+        await fixture.move_world()
+        return {}
+    if kind == "fixture.unblock_request":
+        await fixture.unblock()
+        return {}
+    return {"error": {"code": "unsupported", "message": f"unknown request {kind!r}"}}
 
 
 async def _reply(provider: FakeProvider, message: dict[str, Any]) -> dict[str, Any]:
@@ -76,12 +102,18 @@ def _invalid_call(message: dict[str, Any], exc: ActionCallDecodeError) -> Action
 
 
 async def main() -> None:
-    provider = FakeProvider()
+    fixture = FakeReplayFixture()
     for line in sys.stdin:  # sequential by design: one request in flight at a time
         if not line.strip():
             continue
         message = json.loads(line)
-        payload = await _reply(provider, message)
+        kind = str(message.get("type", ""))
+        if kind == "fixture.reset_request":
+            fixture, payload = FakeReplayFixture(), {}
+        elif kind.startswith("fixture."):
+            payload = await _fixture_reply(fixture, message)
+        else:
+            payload = await _reply(fixture.provider, message)
         envelope = {
             "type": str(message.get("type", "")).replace("_request", "_result"),
             "id": message.get("id"),

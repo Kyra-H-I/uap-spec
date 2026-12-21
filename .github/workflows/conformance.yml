@@ -61,3 +61,9 @@ jobs:
         # and the "kept green by CI" guarantee this workflow exists to provide was never once
         # exercised.
         run: '"$RUNNER_TEMP/uap-conform" -cmd "python stdio_harness.py"'
+      # The replay vectors mutate, so they run only here, against the example's disposable
+      # fixture. Without this step the published claim that a repeated command runs once
+      # would be graded by nothing on the wire path.
+      - name: Wire runner proves a repeated command runs once
+        working-directory: examples/minimal
+        run: '"$RUNNER_TEMP/uap-conform" -replay-fixture -cmd "python stdio_harness.py"'

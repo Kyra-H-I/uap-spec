@@ -103,7 +103,11 @@ command is over *and* you can prove it left nothing behind, `nothing_changed`
 says so without the offer to undo that `too_late` carries.
 
 **10. Echo `command_id`, and replay it.** It is the idempotency and audit key. The
-same id twice must return the same answer, not a second execution.
+same id twice must return the same answer, not a second execution. Remember the outcome
+*before* the work starts, so a duplicate that arrives mid-flight joins it instead of starting
+again, and remember rejections too. When the table is full, refuse new commands; never evict
+an old answer. The core suite cannot prove this for you — it may not mutate — so build a
+disposable fixture and run the replay suite (`references/conformance.md`).
 
 **11. `verify` must actually check.** It exists precisely because a provider
 self-reporting success proves nothing. An expectation you cannot evaluate is
@@ -236,7 +240,7 @@ The report is machine-readable and names the exact gap per vector. A failing vec
 is a defect in the provider, not a test to work around; a `skipped` vector is a
 capability you did not offer, which is fine and is reported as such.
 
-Three qualifications, each load-bearing:
+Four qualifications, each load-bearing:
 
 - **A provider in another language is graded across the wire.** The suite calls a
   provider object; if yours lives in TypeScript, Dart, or anything else, drive the
@@ -248,6 +252,8 @@ Three qualifications, each load-bearing:
 - **Green is pre-flight, not the grade.** A host runs its own suite against your
   provider and assigns the assurance level from that report plus runtime evidence.
   A level is never self-awarded.
+- **Green on `invoke.replay` is not replay.** That vector only repeats a refusal. Whether
+  a repeated mutation runs once is graded by the opt-in replay fixture suite.
 - **Green is not done.** Rules 2, 5, 11, 13 and 17 have no core vector — nothing
   mechanical fails when you break them. They are checked by review.
 

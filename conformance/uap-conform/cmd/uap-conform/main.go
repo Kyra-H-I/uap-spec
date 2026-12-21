@@ -11,6 +11,10 @@
 // vectors failed, 2 = the provider could not be graded at all (transport or protocol
 // error). The run is safe against a live application: reads and refusals only.
 //
+// -replay-fixture is the exception and is off by default. It additionally runs the replay
+// vectors, which perform a real mutation to prove a repeated command_id runs once, and so
+// needs a harness built over a disposable fixture. Never pass it against a real application.
+//
 // A harness is ~20 lines in any language: read one JSON object per line, dispatch on
 // "type", reply on stdout echoing "id" — and log to stderr, never stdout, because the
 // stdout stream is the protocol.
@@ -36,6 +40,8 @@ func run() int {
 	cmdline := flag.String("cmd", "", "provider harness command, spoken to over stdin/stdout (via sh -c)")
 	socket := flag.String("socket", "", "unix socket path of a running provider")
 	timeout := flag.Duration("timeout", 10*time.Second, "per-request reply deadline")
+	replay := flag.Bool("replay-fixture", false,
+		"also run the replay vectors, which MUTATE: only for a harness over a disposable fixture")
 	flag.Parse()
 
 	if (*cmdline == "") == (*socket == "") {
@@ -93,6 +99,15 @@ func run() int {
 		return 2
 	}
 
+	if *replay {
+		results, err := uapconform.RunReplay(peer)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "uap-conform: replay fixture: %v\n", err)
+			return 2
+		}
+		report.Replay = results
+	}
+
 	out, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "uap-conform: %v\n", err)
@@ -114,7 +129,18 @@ func run() int {
 	for _, s := range unproven {
 		fmt.Fprintf(os.Stderr, "  UNPROVEN %s: %s\n", s.ID, s.Detail)
 	}
-	if len(failures) > 0 || len(unproven) > 0 {
+	// Replay vectors are reported apart from the verdict above. One the runner could not
+	// exercise is named as such: silence would read as a pass.
+	replayFailures := report.ReplayFailures()
+	for _, r := range report.Replay {
+		switch {
+		case r.Skipped:
+			fmt.Fprintf(os.Stderr, "  NOT EXERCISED %s: %s\n", r.ID, r.Detail)
+		case !r.Passed:
+			fmt.Fprintf(os.Stderr, "  FAIL %s: %s\n", r.ID, r.Detail)
+		}
+	}
+	if len(failures) > 0 || len(unproven) > 0 || len(replayFailures) > 0 {
 		return 1
 	}
 	return 0

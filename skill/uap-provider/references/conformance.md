@@ -1,8 +1,12 @@
 # The conformance suite
 
-Fourteen core vectors, run against a live provider. The suite ships open with the
+Fifteen core vectors, run against a live provider. The suite ships open with the
 protocol bundle. It performs reads and refusals only — it never mutates, so it is safe
 against a real application.
+
+That safety has a price, and it is stated here instead of being left to be discovered: a
+suite that never mutates cannot prove anything about what a mutation does. The replay
+guarantee is the clearest case — see *Replay: the opt-in fixture suite* below.
 
 ```python
 from uap_core.conformance import run_core_conformance
@@ -74,8 +78,12 @@ error code, never absorbed. Fails on a silent success or a rejection with no cod
 
 **`invoke.command_id`** — the result echoes the id it was called with.
 
-**`invoke.replay`** — the same `command_id` twice returns the same answer rather than
-executing again.
+**`invoke.replay`** — the same `command_id` twice returns the same answer. Graded on a
+**refusal only**: the vector repeats an action the provider does not have, so it catches an
+unstable answer and nothing else. A provider with no replay table at all passes it, because
+refusing twice from scratch gives matching answers. Its pass carries the detail
+`refusal path only: …` so it is not read as proof that a repeated mutation runs once. That
+proof is the replay fixture suite's.
 
 **`cancel.honest`** — a cancel is answered, and the provider does not over-claim what
 it achieved.
@@ -124,6 +132,53 @@ has done nothing wrong, so asserting a defect would be false. That skip is *core
 though — it withholds level A and names what went unproven, because "we could not
 check" must never read like "checked and fine". Expose one required argument on a read
 action and the vector grades properly.
+
+## Replay: the opt-in fixture suite
+
+A repeated `command_id` must never run the work twice. Proving it means performing a
+mutation and counting what it did, and the core suite may not do that to an application it
+does not own. So this suite is opt-in and runs only against a **disposable fixture** you
+build for it: a world where a mutation is safe, with an effect count read from the world
+itself and never from the provider's receipt.
+
+```python
+from uap_core.replay_conformance import run_replay_conformance
+
+report = await run_replay_conformance(make_fixture)   # a fresh fixture per vector
+```
+
+`make_fixture` returns an object implementing `ReplayFixture` (see the module): the provider
+under test, `effect_count()`, a `mutation(command_id)` call, `move_world()`, and optionally
+`blocked_call` / `unblock` and `hold_effects`. `examples/minimal/provider.py` ships a worked
+one. **Never implement it over a real application** — the suite invokes the mutation for real.
+
+**`replay.one_effect`** — the same call twice causes one effect and the second answer is the
+first receipt. The count is what fails a provider that executes twice and hands back the same
+receipt both times, which a receipt comparison cannot see.
+
+**`replay.concurrent`** — a duplicate arriving while the original is still running joins it:
+one effect, one outcome for both callers. Needs a fixture that can hold an effect open.
+
+**`replay.world_moved`** — after the world changes so that a fresh evaluation would answer
+differently, the replay still returns the original outcome and causes nothing.
+
+**`replay.rejection_sticks`** — a call refused on a precondition is still refused when
+replayed after the precondition comes true; a fresh `command_id` then succeeds.
+
+Every vector checks its own instrument first. A counter that does not move, a world that did
+not move far enough to change an answer, or a precondition that never came true is reported
+as a `fixture error` failure, never as a pass.
+
+Over the wire: `uap-conform -replay-fixture` runs the same vectors through a harness that
+answers a handful of `fixture.*` control requests (`examples/minimal/stdio_harness.py` shows
+them). They are a harness convention, not part of the protocol. The wire runner sends one
+request at a time, so it reports `replay.concurrent` as **not exercised** instead of passing
+it. Replay results are reported in their own `replay` section and do not change the core
+verdict.
+
+What this suite does not grade, because the draft has not decided it: a repeated id whose
+request differs, how long an outcome must be remembered, and whether it survives a provider
+restart or a replacement binding.
 
 ## Beyond core
 

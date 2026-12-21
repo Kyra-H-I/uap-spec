@@ -54,6 +54,11 @@ from uap_core.references import EpochSet, Reference, ReferenceLifetime, check_re
 #: "completed" for everything passes a naive smoke test and nothing else.
 PROBE_ACTION = "uap.conformance_probe"
 
+#: The detail every passing `invoke.replay` carries. Shared with the wire runner, word for word.
+REPLAY_REFUSAL_ONLY = (
+    "refusal path only: a repeated mutation was not exercised (run the replay fixture suite)"
+)
+
 #: Major.minor of the core model this suite tests. A provider on a different major
 #: is not "slightly wrong", it is speaking a different protocol.
 _VERSION_RE = re.compile(r"^1\.")
@@ -541,13 +546,14 @@ async def _vector_dry_run_never_executes(ctx: _Ctx) -> VectorResult:
 
 
 async def _vector_replaying_a_command_id_is_not_a_second_execution(ctx: _Ctx) -> VectorResult:
-    """The same `command_id` twice must return the same answer, not a fresh attempt.
+    """A repeated `command_id` must get the same answer — graded here on a REFUSAL only.
 
-    `command_id` is the idempotency key, so a host that retries after an ambiguous timeout
-    must not cause a second execution. Probed on the refusal path — which is safe, and still
-    catches the common bug, because a provider with no replay table re-derives the answer and
-    a provider with one returns the stored result. Both look identical here *unless* the
-    provider is non-deterministic, which is itself worth failing.
+    This suite may not write, so the only call it can safely repeat is one the provider
+    refuses. That catches a provider whose answer to the same id is unstable, and nothing
+    more: a provider with no replay table at all refuses the unknown action twice, from
+    scratch, and passes. Whether a repeated *mutation* runs once is graded by the opt-in
+    replay suite, which needs a disposable fixture to perform one. The pass says so in its
+    detail, so it is never quoted as evidence of the stronger property.
     """
     command_id = uuid4().hex
     first = await ctx.provider.invoke(ActionCall(action=PROBE_ACTION, command_id=command_id))
@@ -558,7 +564,7 @@ async def _vector_replaying_a_command_id_is_not_a_second_execution(ctx: _Ctx) ->
             False,
             f"same command_id gave {first.status.value} then {second.status.value}",
         )
-    return VectorResult("invoke.replay", True)
+    return VectorResult("invoke.replay", True, REPLAY_REFUSAL_ONLY)
 
 
 def _first_scoped_ref(ctx: _Ctx) -> Reference | None:
