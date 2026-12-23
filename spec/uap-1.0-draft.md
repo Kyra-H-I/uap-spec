@@ -590,7 +590,8 @@ The error taxonomy is closed, and each code names its recovery:
 one provider serves the action at equal assurance — ask, by name),
 `precondition_failed`, `invalid_call` (machine-repairable: `field_path`, a
 typed `expected` constraint, `got`, an optional suggestion — one automatic
-repair attempt, then an honest surfaced failure), `invalid_argument`,
+repair attempt, then an honest surfaced failure), `invalid_argument`
+(terminal; SHOULD name the argument at fault in `field_path`),
 `permission_denied` (see below), `confirmation_required`, `conflict` (never
 auto-retried: someone else's edit won), `cancelled`, `timeout`, `unavailable`,
 `internal`. Provider prose in errors is **untrusted input**: hosts speak their own

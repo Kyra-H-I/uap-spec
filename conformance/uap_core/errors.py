@@ -463,6 +463,8 @@ class UapError:
         result: dict[str, Any] = {"code": self.code.value, "message": self.message}
         if self.denied_scope is not None:
             result["denied_scope"] = self.denied_scope.value
+        if self.code is UapErrorCode.INVALID_ARGUMENT and self.field_path:
+            result["field_path"] = self.field_path[:MAX_REPAIR_FIELD_CHARS]
         if self.code is UapErrorCode.INVALID_CALL:
             # Guarded by __post_init__; these casts merely narrow for type checkers.
             assert self.field_path is not None
@@ -502,6 +504,13 @@ class UapError:
             except ValueError:
                 scope = DeniedScope.TARGET
             return cls(code=code, message=message, denied_scope=scope)
+        if code is UapErrorCode.INVALID_ARGUMENT:
+            # Which argument, and nothing more: it is still terminal, so no repair fields. The
+            # name was dropped here once, and a caller told only "that value is wrong" about a
+            # call with five values changes the wrong one.
+            path = d.get("field_path")
+            path = path[:MAX_REPAIR_FIELD_CHARS] if isinstance(path, str) and path else None
+            return cls(code=code, message=message, field_path=path)
         if code is not UapErrorCode.INVALID_CALL:
             # An `unavailable` arriving from a provider gets NO scope and NO alternatives, even
             # if it sent some. Only the host holds the registry, so a provider claiming "this

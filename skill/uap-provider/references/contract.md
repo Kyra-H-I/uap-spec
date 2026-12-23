@@ -99,7 +99,8 @@ input is rejected atomically as structured `invalid_call`, never coerced to `{}`
 or truncated into a different command. The envelope can be repaired from
 `field_path`, typed `expected`, bounded `got`, and optional deterministic
 `suggestion`. `invalid_argument` remains the provider's answer when a well-formed
-value violates domain rules.
+value violates domain rules; name the argument in `field_path`
+(`/arguments/<name>`), because the host does not pass your message on.
 
 **A missing `required_arguments` entry is `invalid_call`, not `invalid_argument`.**
 The two sit on opposite sides of the retry taxonomy — `invalid_call` is repairable
