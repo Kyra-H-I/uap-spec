@@ -95,6 +95,9 @@ MAX_ACTIONS_PER_CAPABILITY = 32
 #: bounded like every other provider-authored string here (``platform`` 32, ``title`` 80).
 #: Uncapped it was ~128k tokens of attacker-chosen prose per look, billed to the user.
 MAX_APPLICATION_CHARS = 120
+#: What an argument takes. At 80 a list of forms lost its end: an agent never saw that a block can
+#: be {image: path}, guessed another word, and spent a turn on it in every run (2026-12-23).
+MAX_ARGUMENT_PROSE_CHARS = 200
 #: Per-descriptor collection bounds. A descriptor is provider-authored input that lands in
 #: model context whole, so "bounded, always" has to hold per COUNT as well as per value —
 #: 5 000 one-line arguments render to ~99k characters without breaking any single cap.
@@ -398,7 +401,8 @@ class ActionDescriptor:
             arguments=dict(
                 list(
                     {
-                        str(k): str(v)[:80] for k, v in _as_mapping(d.get("arguments")).items()
+                        str(k): str(v)[:MAX_ARGUMENT_PROSE_CHARS]
+                        for k, v in _as_mapping(d.get("arguments")).items()
                     }.items()
                 )[:MAX_ACTION_ARGUMENTS]
             ),

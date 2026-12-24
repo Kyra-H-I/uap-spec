@@ -526,13 +526,19 @@ class VerificationResult:
         return d
 
 
+#: The user changed something after the caller last looked or acted there. Never sent for the
+#: caller's own work, which is what sets it apart from ``document.changed``.
+USER_EDITED = "user.edited"
+
+
 @dataclass(frozen=True, slots=True)
 class ProviderEvent:
     """One ordered state invalidation. Carries references and routing facts, never content."""
 
     provider: str
     type: str
-    """e.g. ``view.changed``, ``focus.changed``, ``document.changed``, ``reference.invalidated``."""
+    """e.g. ``view.changed``, ``focus.changed``, ``document.changed``, ``reference.invalidated``,
+    :data:`USER_EDITED`."""
 
     seq: int
     """Monotonic per live binding. A gap means the host must re-observe."""

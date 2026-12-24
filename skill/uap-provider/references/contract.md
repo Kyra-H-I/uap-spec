@@ -208,6 +208,13 @@ the `event` field; the envelope's own `type` is the transport routing label. Two
 fields because one cannot be both — see the wire dialect below and the trap this
 distinction comes from.
 
+`user.edited` says that the **user** changed something after the caller last saw or
+changed it. A caller busy in one application has no other way to learn that what it
+read in another is out of date. Send it once, after the user has been still for a
+moment, and again only after the next look or action. Never send it for the caller's
+own work: `document.changed` leaves that open, this does not. It names no content; the
+next look shows what changed.
+
 Only declare `features.events = True` if you actually emit them. Diffing state you
 already re-render on beats a timer: it is both cheaper and more timely.
 
