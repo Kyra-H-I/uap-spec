@@ -132,7 +132,7 @@ already `invalid_call`.) Never act first and diagnose the handle afterward, and 
 substitute a current target.
 
 The `ActionResult` carries `command_id`, `status`, `error`, `ref`, `revision_before`,
-`revision_after`, `undo_token`, `detail`, `data`. Never return a bare boolean.
+`revision_after`, `undo_token`, `detail`, `data`, `picture`. Never return a bare boolean.
 Its `command_id` must echo the attempted call. A mismatch is an uncorrelated
 `FAILED` outcome and cannot authorise recovery or retry.
 
@@ -158,6 +158,11 @@ needed before later completion can be reported and verified.
 Reads return their payload in `data`. A read that returns nothing is a read the host
 cannot use. `data` is bounded — a host truncates an oversized payload and marks it,
 so return what the decision needs, not the document.
+
+`picture` is for an action whose purpose is to show what something looks like:
+`{"media_type": "image/jpeg", "data": "<base64>"}`, at most 350,000 characters. Never put a
+picture in `data`, which reaches the model as text. Declare an `external` effect on such
+an action, so that the user is asked. A host drops a picture it did not ask for.
 
 A `ref` in the result must be re-issued at its **post-action** basis — valid in the
 state the action leaves behind, not the state it started in.

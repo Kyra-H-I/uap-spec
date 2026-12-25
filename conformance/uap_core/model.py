@@ -62,6 +62,9 @@ MAX_PROPERTY_CHARS = 400
 #: width, so it carries the host's read-a-file context cap rather than a protocol-shaped
 #: number. A read that returned a whole document would bill the user for it on the spot.
 MAX_RESULT_DATA_CHARS = 2_000
+#: A small copy of a picture, in base64. A frame of the local bridge holds 512 KB.
+MAX_PICTURE_CHARS = 350_000
+PICTURE_TYPES = frozenset({"image/jpeg"})
 MAX_RESULT_DATA_KEYS = 20
 #: Per-object key/action count. `MAX_OBSERVED_OBJECTS` bounds how many objects arrive, not how
 #: fat each one is; without this a conforming-looking snapshot could still be megabytes.
@@ -373,6 +376,33 @@ _NO_EFFECT: frozenset[ActionStatus] = frozenset({ActionStatus.REJECTED, ActionSt
 
 
 @dataclass(frozen=True, slots=True)
+class Picture:
+    """What something looks like: a small copy, for an action whose very purpose is to show it.
+
+    It never travels as ``data``, which goes to the caller as text. A host that does not know what
+    to do with a picture drops it. It may only come from an action that declares that a copy leaves
+    the application (an ``external`` effect), so that the user is asked.
+    """
+
+    media_type: str
+    data: str
+    """Base64."""
+
+    @classmethod
+    def from_dict(cls, d: Any) -> Picture | None:
+        """None for anything but a picture of a modest size: it is untrusted input."""
+        if not isinstance(d, dict) or str(d.get("media_type")) not in PICTURE_TYPES:
+            return None
+        data = d.get("data")
+        if not isinstance(data, str) or not 0 < len(data) <= MAX_PICTURE_CHARS:
+            return None
+        return cls(str(d["media_type"]), data)
+
+    def to_dict(self) -> dict[str, str]:
+        return {"media_type": self.media_type, "data": self.data}
+
+
+@dataclass(frozen=True, slots=True)
 class ActionResult:
     """The structured outcome of one invocation."""
 
@@ -418,9 +448,11 @@ class ActionResult:
     Deliberately absent from ``to_dict``/``from_dict``: a field a provider could set would be
     provider prose wearing the host's authority, which is the whole thing this separation buys.
 
-    Declared LAST, and new fields should be too: a field inserted mid-record silently renames
-    every positional argument after it.
+    New fields go after it: a field inserted mid-record silently renames every positional
+    argument after it.
     """
+
+    picture: Picture | None = field(default=None, repr=False)
 
     @property
     def changed_nothing(self) -> bool:
@@ -435,6 +467,8 @@ class ActionResult:
         }
         if self.data:
             d["data"] = dict(self.data)
+        if self.picture is not None:
+            d["picture"] = self.picture.to_dict()
         if self.error is not None:
             d["error"] = self.error.to_dict()
         if self.ref is not None:
@@ -471,6 +505,7 @@ class ActionResult:
             undo_token=_opt_str(d.get("undo_token"), 256),
             detail=str(d.get("detail", ""))[:200],
             data=_bounded_data(d.get("data")),
+            picture=Picture.from_dict(d.get("picture")),
         )
 
 

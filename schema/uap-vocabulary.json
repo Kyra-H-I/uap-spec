@@ -271,6 +271,7 @@
     "max_reference_id_chars": 256,
     "max_reference_basis_chars": 128,
     "max_property_chars": 400,
+    "max_picture_chars": 350000,
     "max_result_data_chars": 2000,
     "max_result_data_keys": 20,
     "max_object_keys": 32,
@@ -436,6 +437,7 @@
       "when_set": [
         "data",
         "error",
+        "picture",
         "ref",
         "revision_after",
         "revision_before",

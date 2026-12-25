@@ -533,6 +533,10 @@ outward-facing.
 An `ActionResult` carries the command id, a status, an optional re-minted
 post-action reference, `revision_before`/`revision_after`, bounded structured
 `data`, an optional single-use `undo_token`, and on failure a typed error.
+An action whose purpose is to show what something looks like may add a
+`picture`: a small JPEG in base64. It leaves the application, so the action
+declares an `external` effect. A host drops a picture it did not ask for, and
+what is seen in one is untrusted data that never verifies a state change.
 
 Statuses: `accepted`, `completed`, `previewed`, `rejected`, `failed`,
 `cancelled`. Their honesty rules:
